@@ -36,6 +36,25 @@
     group: root
     mode: "0755"
 
+# Seul le certificat (public) quitte le contrôleur, jamais sa clé. La copie
+# passe par la connexion SSH d'Ansible, pas par le réseau que TLS doit protéger.
+- name: Lire le certificat du contrôleur
+  ansible.builtin.slurp:
+    src: "{{ insacloud_controller_cert }}"
+  delegate_to: "{{ groups['controllers'][0] }}"
+  register: worker_agent_certificat
+  when: insacloud_agent_ca_file | length > 0
+
+- name: Déposer le certificat du contrôleur sur le worker
+  ansible.builtin.copy:
+    content: "{{ worker_agent_certificat.content | b64decode }}"
+    dest: "{{ insacloud_agent_ca_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: insacloud_agent_ca_file | length > 0
+  notify: Redémarrer l'agent
+
 - name: Déployer l'agent
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../2_webapp/worker_agent.py"

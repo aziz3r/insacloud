@@ -364,7 +364,7 @@ Le site est alors sur **https://192.168.56.10** (certificat auto-signé). Pour c
 | `tls_cert` | tous | certificat ECDSA auto-signé, propre à chaque nœud |
 | `worker` | workers | compte `insacloud`, clé du contrôleur, SSH par clé uniquement |
 | `docker_images` | workers | images des machines louées |
-| `worker_agent` | workers | agent d'enregistrement et de battement de cœur, en unité systemd durcie |
+| `worker_agent` | workers | agent d'enregistrement et de battement de cœur, en unité systemd durcie ; copie du certificat du contrôleur, le seul auquel l'agent se fie |
 | `reverse_proxy` | contrôleur | nginx TLS 1.2/1.3, HTTP/2, redirection 80→443, limitation sur `/login` |
 | `webapp` | contrôleur | Flask + Gunicorn, Faucheur, watchdog, migrations Alembic, secrets du Vault |
 
@@ -405,7 +405,7 @@ Quelques problèmes qui ont demandé de creuser, et ce qu'ils ont appris :
 
 ## Limites assumées
 
-- Certificat auto-signé par défaut (remplaçable par `mkcert` ou une autorité interne).
+- Certificat auto-signé par défaut (remplaçable par `mkcert` ou une autorité interne). Les agents ne se fient qu'à la copie déposée par Ansible : après une régénération (il expire au bout de 825 jours), il faut rejouer le rôle `worker_agent`.
 - Docker publie ses ports directement dans iptables : un filtrage strict des conteneurs passerait par la chaîne `DOCKER-USER`.
 - **La reprise après panne ne rend pas les fichiers** créés dans l'ancienne machine : sans stockage partagé, seul le service repart. C'est un choix, pas un oubli — un volume répliqué changerait la nature du projet.
 - **Le contrôleur reste un point unique** : s'il tombe, le tableau de bord disparaît et les locations cessent d'expirer. Les machines louées, elles, continuent de tourner.
