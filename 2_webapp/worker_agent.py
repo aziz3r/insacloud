@@ -25,7 +25,8 @@ Configuration (variables d'environnement, déposées par Ansible) :
     INSACLOUD_WORKER_NAME   nom annoncé              (défaut : hostname)
     INSACLOUD_WORKER_IP     adresse annoncée         (défaut : déduite)
     INSACLOUD_HEARTBEAT_INTERVAL  secondes entre deux battements (défaut 30)
-    INSACLOUD_AGENT_INSECURE      1 = accepter un certificat auto-signé
+    INSACLOUD_AGENT_CA_FILE       certificat auquel se fier pour le contrôleur
+                                  (défaut : autorités reconnues par le système)
 """
 
 import json
@@ -45,10 +46,10 @@ CONTROLLER = os.environ.get("INSACLOUD_CONTROLLER", "https://127.0.0.1").rstrip(
 TOKEN = os.environ.get("INSACLOUD_AGENT_TOKEN", "")
 INTERVAL = int(os.environ.get("INSACLOUD_HEARTBEAT_INTERVAL", "30"))
 TIMEOUT_HTTP = int(os.environ.get("INSACLOUD_AGENT_HTTP_TIMEOUT", "10"))
-# Le contrôleur présente un certificat auto-signé sur un réseau privé : on
-# l'accepte explicitement plutôt que de désactiver TLS. Mettre 0 dès qu'un
-# certificat reconnu est en place.
-INSECURE = os.environ.get("INSACLOUD_AGENT_INSECURE", "1") == "1"
+# Le contrôleur présente un certificat auto-signé : Ansible en dépose une copie
+# sur le worker, et l'agent ne se fie qu'à elle. Vide si le contrôleur a un
+# certificat reconnu par le système.
+CA_FILE = os.environ.get("INSACLOUD_AGENT_CA_FILE", "")
 
 logging.basicConfig(level=logging.INFO, stream=sys.stdout,
                     format="%(asctime)s [%(levelname)s] agent: %(message)s")
@@ -147,14 +148,15 @@ def conteneurs_actifs() -> int:
 #  Dialogue avec le contrôleur
 # =============================================================================
 def _contexte_ssl():
+    """
+    Contexte TLS qui vérifie toujours la chaîne et le nom du contrôleur.
+
+    La requête porte le jeton partagé : il ne doit partir que vers le vrai
+    contrôleur. Avec CA_FILE, les autorités du système ne sont pas chargées.
+    """
     if not CONTROLLER.startswith("https"):
         return None
-    contexte = ssl.create_default_context()
-    if INSECURE:
-        # Réseau privé, certificat auto-signé émis par le rôle tls_cert.
-        contexte.check_hostname = False
-        contexte.verify_mode = ssl.CERT_NONE
-    return contexte
+    return ssl.create_default_context(cafile=CA_FILE or None)
 
 
 def appeler(chemin: str, charge: dict):
@@ -232,6 +234,10 @@ def battre() -> bool:
 def tourner() -> int:
     if not TOKEN:
         log.error("INSACLOUD_AGENT_TOKEN n'est pas défini : arrêt.")
+        return 2
+    if CA_FILE and not os.path.isfile(CA_FILE):
+        log.error("Certificat du contrôleur introuvable (%s) : arrêt. "
+                  "Rejouer le rôle worker_agent.", CA_FILE)
         return 2
     log.info("Agent démarré — contrôleur %s, battement toutes les %s s",
              CONTROLLER, INTERVAL)
