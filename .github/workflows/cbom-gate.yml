@@ -20,7 +20,7 @@ jobs:
   cbom:
     name: CBOM et régressions cryptographiques
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,6 +28,6 @@ jobs:
           persist-credentials: false
 
       # Version figée sur un commit précis de cbom-scan.
-      - uses: aziz3r/cbom-scan@c564d78670d8f3951258203932f05efa62a6b17f
+      - uses: aziz3r/cbom-scan@e4f61fb6f8dbccb2cfd22532d1fd1158ff5b978d
         with:
           path: "."
