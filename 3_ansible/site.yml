@@ -26,12 +26,16 @@
     - role: security_hardening
       tags: [security]
 
-- name: 2. Contrôleur — compte de service et clé SSH de pilotage
+- name: 2. Contrôleur — compte de service, clé SSH de pilotage et certificat
   hosts: controllers
   become: true
   roles:
     - role: controller_key
       tags: [controller, workers]
+    # Avant les workers : leur agent a besoin de ce certificat pour vérifier
+    # l'identité du contrôleur.
+    - role: tls_cert
+      tags: [tls]
 
 - name: 3. Workers — Docker, certificat, accès du contrôleur, images
   hosts: workers
