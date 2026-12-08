@@ -1,0 +1,33 @@
+# Contrôle cryptographique des Pull Requests avec cbom-scan.
+# https://github.com/aziz3r/cbom-scan
+#
+# Seules les NOUVELLES violations bloquent : la référence est la branche de base.
+# Pour rendre le contrôle obligatoire, l'ajouter à la protection de « main ».
+name: Contrôle cryptographique
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write   # commentaire de PR (inopérant depuis un fork)
+
+concurrency:
+  group: cbom-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cbom:
+    name: CBOM et régressions cryptographiques
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0              # nécessaire pour analyser la branche de base
+          persist-credentials: false
+
+      # Version figée sur un commit précis de cbom-scan.
+      - uses: aziz3r/cbom-scan@e4f61fb6f8dbccb2cfd22532d1fd1158ff5b978d
+        with:
+          path: "."
